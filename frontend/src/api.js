@@ -27,7 +27,7 @@ async function request(method, url, body) {
 
   let response;
   try {
-    response = awaitfetch(API_BASE + '/api' + url,  {
+    response = await fetch(API_BASE + '/api' + url, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
