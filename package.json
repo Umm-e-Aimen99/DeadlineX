@@ -1,0 +1,12 @@
+{
+  "name": "deadlinex",
+  "private": true,
+  "description": "Root helper scripts. Run 'yarn install-all' once, then use 'yarn backend' and 'yarn frontend' in two terminals.",
+  "scripts": {
+    "install-all": "yarn --cwd backend install && yarn --cwd frontend install",
+    "backend": "yarn --cwd backend dev",
+    "frontend": "yarn --cwd frontend dev",
+    "setup-db": "yarn --cwd backend setup-db",
+    "seed": "yarn --cwd backend seed"
+  }
+}

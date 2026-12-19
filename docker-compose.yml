@@ -1,0 +1,24 @@
+# docker-compose.yml - runs SQL Server + backend + frontend with ONE command:  docker compose up --build
+# (Optional: the normal way with SSMS on your laptop works without Docker.)
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "DeadlineX_Pass123!"
+    ports: ["1433:1433"]          # so SSMS can connect to localhost,1433
+    volumes: [dbdata:/var/opt/mssql]
+
+  backend:
+    build: ./backend
+    env_file: ./backend/.env.docker
+    depends_on: [db]
+    ports: ["5000:5000"]
+
+  frontend:
+    build: ./frontend
+    depends_on: [backend]
+    ports: ["8080:80"]            # website: http://localhost:8080
+
+volumes:
+  dbdata:
