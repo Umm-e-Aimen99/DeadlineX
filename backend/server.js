@@ -2,6 +2,8 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const { rateLimit } = require('express-rate-limit');
 const { getPool, query } = require('./db');
 const { startReminderScheduler } = require('./services/reminderService');
 const { startClassroomScheduler } = require('./services/classroomScheduler');
@@ -10,10 +12,27 @@ if (!process.env.JWT_SECRET) {
   console.error('JWT_SECRET is missing. Copy .env.example to .env and fill it in.');
   process.exit(1);
 }
+if (process.env.JWT_SECRET.length < 32 || process.env.JWT_SECRET.startsWith('change_this')) {
+  console.warn('WARNING: JWT_SECRET is weak. Use a long random text (32+ characters).');
+}
 
 const app = express();
+app.disable('x-powered-by'); // hide that we use Express
 
-// CLIENT_URL can hold several addresses separated by commas
+// ---- SECURITY LAYER 1: safe HTTP headers (helmet) ----
+// Adds headers that stop clickjacking, MIME sniffing, etc.
+app.set('trust proxy', 1); // we sit behind ngrok, so read the visitor's real IP
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+
+// ---- SECURITY LAYER 2: rate limiting (stops spam and password guessing) ----
+const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 600, standardHeaders: true, legacyHeaders: false,
+  message: { message: 'Too many requests. Please wait a few minutes.' } });
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+  message: { message: 'Too many attempts. Please try again in 15 minutes.' } });
+app.use('/api', apiLimiter);
+app.use(['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password'], loginLimiter);
+
+// CLIENT_URL can hold several addresses separated by commas, e.g. http://localhost:5173,https://deadlinex.vercel.app
 app.use(cors({ origin: (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((x) => x.trim()) }));
 app.use(express.json({ limit: '200kb' })); // read JSON sent by React
 
