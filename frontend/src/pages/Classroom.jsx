@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { safeUrl } from '../validate.js';
 import Icon from '../components/Icon.jsx';
 import { formatDateTime } from '../utils.js';
 
@@ -30,7 +31,7 @@ export default function Classroom() {
     setBusy(true);
     try {
       const data = await api.post('/classroom/connect');
-      window.location.href = data.url; // go to Google (or straight back in demo mode)
+      window.location.href = safeUrl(data.url); // go to Google (or straight back in demo mode)
     } catch (err) {
       setNotice({ type: 'error', text: err.message });
       setBusy(false);

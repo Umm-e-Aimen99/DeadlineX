@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
+import { EMAIL_REGEX, passwordProblem } from '../validate.js';
 import Logo from '../components/Logo.jsx';
 
 export default function ForgotPassword() {
@@ -18,7 +19,7 @@ export default function ForgotPassword() {
 
   async function sendLink(event) {
     event.preventDefault();
-    if (!email.trim()) return setMessage({ type: 'error', text: 'Please enter your email.' });
+    if (!EMAIL_REGEX.test(email.trim()) || email.length > 150) return setMessage({ type: 'error', text: 'Please enter a valid email address.' });
     try {
       const data = await api.post('/auth/forgot-password', { email });
       setMessage({ type: 'success', text: data.message });
@@ -29,6 +30,8 @@ export default function ForgotPassword() {
 
   async function resetPassword(event) {
     event.preventDefault();
+    const problem = passwordProblem(newPassword);
+    if (problem) return setMessage({ type: 'error', text: problem });
     if (newPassword !== confirmPassword) return setMessage({ type: 'error', text: 'Passwords do not match.' });
     try {
       const data = await api.post('/auth/reset-password', { token, newPassword });
@@ -51,17 +54,17 @@ export default function ForgotPassword() {
         {token ? (
           <form onSubmit={resetPassword} className="form-grid">
             <label className="full">New password
-              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />
+              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" required minLength={8} maxLength={72} />
             </label>
             <label className="full">Confirm new password
-              <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
+              <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" required minLength={8} maxLength={72} />
             </label>
             <button className="btn btn-primary btn-lg full" type="submit">Change password</button>
           </form>
         ) : (
           <form onSubmit={sendLink} className="form-grid">
             <label className="full">Email
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={150} />
             </label>
             <button className="btn btn-primary btn-lg full" type="submit">Send reset link</button>
           </form>

@@ -3,15 +3,52 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const { body } = require('express-validator');
 const { query } = require('../db');
+const { handleValidation } = require('../middleware/security');
 const gc = require('../services/googleClassroom');
 const { sendEmail } = require('../services/emailService');
 const { EMAIL_REGEX, checkPassword, cleanText, parseSemester } = require('../utils/validation');
 
 const router = express.Router();
 
+// ---- Server-side validation rules (express-validator). Postman/cURL cannot skip these: bad data -> HTTP 400 ----
+const emailRule = (field = 'email') =>
+  body(field).isString().withMessage('Please enter a valid email address.')
+    .bail().trim().isLength({ max: 150 }).matches(EMAIL_REGEX).withMessage('Please enter a valid email address.');
+const passwordRule = (field) =>
+  body(field).isString().withMessage('Password is required.')
+    .bail().isLength({ min: 8, max: 72 }).withMessage('Password must be 8 to 72 characters.')
+    .bail().matches(/[A-Za-z]/).withMessage('Password must contain at least one letter and one number.')
+    .bail().matches(/[0-9]/).withMessage('Password must contain at least one letter and one number.');
+
+const registerRules = [
+  body('fullName').isString().withMessage('Please enter your full name (2-100 characters).')
+    .bail().trim().isLength({ min: 2, max: 100 }).withMessage('Please enter your full name (2-100 characters).'),
+  emailRule(),
+  passwordRule('password'),
+  body('confirmPassword').isString().withMessage('Passwords do not match.'),
+  body('university').optional({ values: 'falsy' }).isString().isLength({ max: 150 }).withMessage('University is too long.'),
+  body('degreeProgram').optional({ values: 'falsy' }).isString().isLength({ max: 100 }).withMessage('Degree program is too long.'),
+  body('semester').optional({ values: 'falsy' }).isInt({ min: 1, max: 12 }).withMessage('Semester must be a number from 1 to 12.'),
+  handleValidation,
+];
+const loginRules = [
+  emailRule(),
+  body('password').isString().withMessage('Please enter your email and password.')
+    .bail().isLength({ min: 1, max: 128 }).withMessage('Please enter your email and password.'),
+  body('rememberMe').optional().isBoolean().withMessage('Invalid request data.'),
+  handleValidation,
+];
+const forgotRules = [emailRule(), handleValidation];
+const resetRules = [
+  body('token').isString().isLength({ min: 10, max: 200 }).withMessage('Reset link is invalid.'),
+  passwordRule('newPassword'),
+  handleValidation,
+];
+
 // POST /api/auth/register
-router.post('/register', async (req, res) => {
+router.post('/register', registerRules, async (req, res) => {
   const { fullName, email, password, confirmPassword, university, degreeProgram, semester } = req.body;
 
   // ---- 1. Validate ----
@@ -70,7 +107,7 @@ router.post('/register', async (req, res) => {
 });
 
 // POST /api/auth/login
-router.post('/login', async (req, res) => {
+router.post('/login', loginRules, async (req, res) => {
   const { email, password, rememberMe } = req.body;
   if (!email || !password) {
     return res.status(400).json({ message: 'Please enter your email and password.' });
@@ -103,7 +140,7 @@ router.post('/login', async (req, res) => {
 });
 
 // POST /api/auth/forgot-password - emails a reset link (valid for 30 minutes)
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', forgotRules, async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   // Always the same reply, so nobody can test which emails are registered
   const reply = { message: 'If this email is registered, a password reset link has been sent.' };
@@ -130,7 +167,7 @@ router.post('/forgot-password', async (req, res) => {
 });
 
 // POST /api/auth/reset-password
-router.post('/reset-password', async (req, res) => {
+router.post('/reset-password', resetRules, async (req, res) => {
   const { token, newPassword } = req.body;
   const passwordError = checkPassword(newPassword);
   if (passwordError) return res.status(400).json({ message: passwordError });

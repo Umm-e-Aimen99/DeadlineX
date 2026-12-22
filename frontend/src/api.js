@@ -20,6 +20,15 @@ export function clearToken() {
   sessionStorage.removeItem(TOKEN_KEY);
 }
 
+// Complete logout cleanup: token + every other saved item (cached private data).
+// Only the harmless light/dark theme choice is kept.
+export function clearSession() {
+  let theme = null;
+  try { theme = localStorage.getItem('deadlinex_theme'); } catch (err) {}
+  try { localStorage.clear(); sessionStorage.clear(); } catch (err) {}
+  try { if (theme) localStorage.setItem('deadlinex_theme', theme); } catch (err) {}
+}
+
 async function request(method, url, body) {
   const headers = { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' };
   const token = getToken();
@@ -43,8 +52,12 @@ async function request(method, url, body) {
 
   // Expired login -> go back to the login page (but not while logging in)
   if (response.status === 401 && token && !url.startsWith('/auth/')) {
-    clearToken();
-    window.location.href = '/login';
+    clearSession();
+    window.location.replace('/login');
+  }
+  // 403 Forbidden: the server refused this action. Keep the login, show a clear message.
+  if (response.status === 403 && !(data && data.message)) {
+    throw new Error('You are not allowed to do this.');
   }
   if (!response.ok) throw new Error((data && data.message) || 'Something went wrong.');
   return data;

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
+import { passwordProblem } from '../validate.js';
 import Logo from '../components/Logo.jsx';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -23,8 +24,8 @@ export default function Register() {
   function validate() {
     if (form.fullName.trim().length < 2) return 'Please enter your full name.';
     if (!EMAIL_REGEX.test(form.email.trim())) return 'Please enter a valid email address.';
-    if (form.password.length < 8) return 'Password must be at least 8 characters.';
-    if (!/[A-Za-z]/.test(form.password) || !/[0-9]/.test(form.password)) return 'Password needs at least one letter and one number.';
+    const pwProblem = passwordProblem(form.password);
+    if (pwProblem) return pwProblem;
     if (form.password !== form.confirmPassword) return 'Passwords do not match.';
     return '';
   }
@@ -58,16 +59,16 @@ export default function Register() {
 
         <form onSubmit={handleSubmit} className="form-grid">
           <label className="full">Full name *
-            <input name="fullName" value={form.fullName} onChange={change} maxLength={100} />
+            <input name="fullName" value={form.fullName} onChange={change} required minLength={2} maxLength={100} />
           </label>
           <label className="full">Email address *
-            <input type="email" name="email" value={form.email} onChange={change} maxLength={150} autoComplete="email" />
+            <input type="email" name="email" value={form.email} onChange={change} required maxLength={150} autoComplete="email" />
           </label>
           <label>Password *
-            <input type="password" name="password" value={form.password} onChange={change} autoComplete="new-password" />
+            <input type="password" name="password" value={form.password} onChange={change} required minLength={8} maxLength={72} autoComplete="new-password" />
           </label>
           <label>Confirm password *
-            <input type="password" name="confirmPassword" value={form.confirmPassword} onChange={change} autoComplete="new-password" />
+            <input type="password" name="confirmPassword" value={form.confirmPassword} onChange={change} required minLength={8} maxLength={72} autoComplete="new-password" />
           </label>
           <label className="full">University (optional)
             <input name="university" value={form.university} onChange={change} maxLength={150} />

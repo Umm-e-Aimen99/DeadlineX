@@ -32,14 +32,20 @@ router.put('/', async (req, res) => {
     return res.status(400).json({ message: 'Semester must be a number from 1 to 12.' });
   }
 
+  const university = cleanText(req.body.university);
+  const degree = cleanText(req.body.degreeProgram);
+  if ((university && university.length > 150) || (degree && degree.length > 100)) {
+    return res.status(400).json({ message: 'University (max 150) or degree program (max 100) is too long.' });
+  }
+
   await query(
     `UPDATE Users SET FullName = @name, University = @university,
                       DegreeProgram = @degree, Semester = @semester
      WHERE UserID = @userId`,
     {
       name,
-      university: cleanText(req.body.university),
-      degree: cleanText(req.body.degreeProgram),
+      university,
+      degree,
       semester,
       userId: req.userId,
     }

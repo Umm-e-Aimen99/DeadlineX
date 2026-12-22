@@ -2,16 +2,33 @@
 const express = require('express');
 const { query } = require('../db');
 const requireLogin = require('../middleware/auth');
+const { query: queryRule } = require('express-validator');
+const { ownerParam, handleValidation } = require('../middleware/security');
 const { cleanText } = require('../utils/validation');
 const { notifyUser } = require('../services/notificationService');
 const { checkLimit } = require('../services/planService');
 
 const router = express.Router();
 router.use(requireLogin);
+router.param('id', ownerParam('Tasks')); // IDOR defence: 400 bad id, 404 missing, 403 someone else's record
 
 const TASK_TYPES = ['Assignment', 'Quiz', 'Exam', 'Project', 'Presentation', 'Lab', 'Other'];
 const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 const STATUSES = ['Not Started', 'In Progress', 'Completed'];
+
+
+// Server-side check of ?filters (bad values -> HTTP 400)
+const listRules = [
+  queryRule('q').optional().isString().isLength({ max: 100 }).withMessage('Search text is too long.'),
+  queryRule('subjectId').optional({ values: 'falsy' }).isInt({ min: 1, max: 2147483647 }).withMessage('Invalid subject.'),
+  queryRule('type').optional({ values: 'falsy' }).isIn(TASK_TYPES).withMessage('Invalid task type.'),
+  queryRule('difficulty').optional({ values: 'falsy' }).isIn(DIFFICULTIES).withMessage('Invalid difficulty.'),
+  queryRule('status').optional({ values: 'falsy' }).isIn([...STATUSES, 'Overdue', 'Pending']).withMessage('Invalid status.'),
+  queryRule('sort').optional({ values: 'falsy' }).isIn(['asc', 'desc']).withMessage('Invalid sort.'),
+  queryRule('page').optional({ values: 'falsy' }).isInt({ min: 1, max: 100000 }).withMessage('Invalid page.'),
+  queryRule('pageSize').optional({ values: 'falsy' }).isInt({ min: 1, max: 50 }).withMessage('Invalid page size.'),
+  handleValidation,
+];
 
 // The columns every task query returns
 const TASK_COLUMNS = `t.TaskID, t.SubjectID, s.SubjectName, s.SubjectCode, t.TaskName, t.TopicName,
@@ -119,7 +136,7 @@ router.get('/options', async (req, res) => {
 });
 
 // GET /api/tasks?q=&subjectId=&type=&difficulty=&status=&sort=asc&page=1&pageSize=10
-router.get('/', async (req, res) => {
+router.get('/', listRules, async (req, res) => {
   const { q, subjectId, type, difficulty, status } = req.query;
   const sortDirection = req.query.sort === 'desc' ? 'DESC' : 'ASC'; // whitelist: never put user text in ORDER BY
   const pageSize = Math.min(Math.max(Number(req.query.pageSize) || 10, 1), 50);

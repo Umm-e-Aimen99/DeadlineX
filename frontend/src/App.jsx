@@ -1,6 +1,7 @@
 // App.jsx - the list of pages (routes).
+import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { getToken } from './api.js';
+import { api, getToken } from './api.js';
 import Layout from './components/Layout.jsx';
 import Landing from './pages/Landing.jsx';
 import Register from './pages/Register.jsx';
@@ -23,6 +24,16 @@ import Admin from './pages/Admin.jsx';
 // Pages inside <RequireLogin> are blocked for visitors without a token
 function RequireLogin({ children }) {
   return getToken() ? children : <Navigate to="/login" replace />;
+}
+
+// Admin screen guard: asks the SERVER for the role. Anyone who is not an Admin goes back to the dashboard.
+function RequireAdmin({ children }) {
+  const [role, setRole] = useState(null);
+  useEffect(() => {
+    api.get('/profile').then((u) => setRole(u.Role)).catch(() => setRole('none'));
+  }, []);
+  if (role === null) return <p className="muted" style={{ padding: 24 }}>Checking access...</p>;
+  return role === 'Admin' ? children : <Navigate to="/dashboard" replace />;
 }
 
 export default function App() {
@@ -48,7 +59,7 @@ export default function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/classroom" element={<Classroom />} />
         <Route path="/plan" element={<Plan />} />
-        <Route path="/admin" element={<Admin />} />
+        <Route path="/admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

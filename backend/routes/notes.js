@@ -3,12 +3,15 @@ const express = require('express');
 const crypto = require('crypto');
 const { query } = require('../db');
 const requireLogin = require('../middleware/auth');
+const { query: queryRule } = require('express-validator');
+const { ownerParam, handleValidation } = require('../middleware/security');
 const { cleanText } = require('../utils/validation');
 
 const { checkLimit } = require('../services/planService');
 
 const router = express.Router();
 router.use(requireLogin);
+router.param('id', ownerParam('Notes')); // IDOR defence: 400 bad id, 404 missing, 403 someone else's record
 
 // Check the note form. Returns { error } or { data }
 async function readNoteBody(body, userId) {
@@ -41,8 +44,15 @@ const NOTE_SELECT = `
   LEFT JOIN Tasks t ON t.TaskID = n.TaskID
   LEFT JOIN SharedNotes sh ON sh.NoteID = n.NoteID`;
 
+const listRules = [
+  queryRule('q').optional().isString().isLength({ max: 100 }).withMessage('Search text is too long.'),
+  queryRule('favorite').optional({ values: 'falsy' }).isIn(['0', '1']).withMessage('Invalid filter.'),
+  queryRule('page').optional({ values: 'falsy' }).isInt({ min: 1, max: 100000 }).withMessage('Invalid page.'),
+  handleValidation,
+];
+
 // GET /api/notes?q=&favorite=1&page=1  (recently edited first)
-router.get('/', async (req, res) => {
+router.get('/', listRules, async (req, res) => {
   const pageSize = 10;
   const page = Math.max(Number(req.query.page) || 1, 1);
 

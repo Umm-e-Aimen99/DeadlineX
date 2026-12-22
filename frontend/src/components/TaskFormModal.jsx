@@ -94,7 +94,7 @@ export default function TaskFormModal({ task, subjects, onClose, onSaved }) {
         </label>
         <label className="full">Task name * <span className="muted small">(or press the mic and speak)</span>
           <div className="voice-field">
-            <input name="taskName" value={form.taskName} onChange={change} maxLength={150} placeholder="e.g. ER Diagram Assignment" />
+            <input name="taskName" value={form.taskName} onChange={change} required maxLength={150} placeholder="e.g. ER Diagram Assignment" />
             <VoiceButton onText={(text) => setForm((f) => ({ ...f, taskName: (f.taskName ? f.taskName + ' ' : '') + text }))} />
           </div>
         </label>
@@ -115,16 +115,16 @@ export default function TaskFormModal({ task, subjects, onClose, onSaved }) {
           </select>
         </label>
         <label>Deadline date *
-          <input type="date" name="deadlineDate" value={form.deadlineDate} onChange={change} />
+          <input type="date" required name="deadlineDate" value={form.deadlineDate} onChange={change} />
         </label>
         <label>Deadline time
           <input type="time" name="deadlineTime" value={form.deadlineTime} onChange={change} />
         </label>
         <label>Estimated hours
-          <input type="number" min="0" step="0.5" name="estimatedHours" value={form.estimatedHours} onChange={change} />
+          <input type="number" min="0" max="999" step="0.5" name="estimatedHours" value={form.estimatedHours} onChange={change} />
         </label>
         <label>Actual hours spent
-          <input type="number" min="0" step="0.5" name="actualHours" value={form.actualHours} onChange={change} />
+          <input type="number" min="0" max="999" step="0.5" name="actualHours" value={form.actualHours} onChange={change} />
         </label>
         <label className="full">Progress: {form.status === 'Completed' ? 100 : form.progressPercent}%
           <input type="range" min="0" max="100" step="5" name="progressPercent"

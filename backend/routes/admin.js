@@ -3,9 +3,11 @@ const express = require('express');
 const { query } = require('../db');
 const requireLogin = require('../middleware/auth');
 const requireAdmin = require('../middleware/admin');
+const { idParam } = require('../middleware/security');
 
 const router = express.Router();
 router.use(requireLogin, requireAdmin);
+router.param('id', idParam);
 
 // GET /api/admin/stats  -> numbers for the cards (all calculated with COUNT in SQL)
 router.get('/stats', async (req, res) => {

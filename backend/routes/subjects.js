@@ -2,11 +2,13 @@
 const express = require('express');
 const { query } = require('../db');
 const requireLogin = require('../middleware/auth');
+const { ownerParam } = require('../middleware/security');
 const { cleanText } = require('../utils/validation');
 const { checkLimit } = require('../services/planService');
 
 const router = express.Router();
 router.use(requireLogin);
+router.param('id', ownerParam('Subjects')); // IDOR defence: 400 bad id, 404 missing, 403 someone else's record
 
 // Check the form data. Returns { error } or { data }
 function readSubjectBody(body) {

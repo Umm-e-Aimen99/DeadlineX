@@ -4,9 +4,11 @@
 const express = require('express');
 const { query } = require('../db');
 const requireLogin = require('../middleware/auth');
+const { ownerParam } = require('../middleware/security');
 
 const router = express.Router();
 router.use(requireLogin);
+router.param('id', ownerParam('Messages')); // IDOR defence: 400 bad id, 404 missing, 403 someone else's record
 
 // GET /api/messages?filter=all|unread|read|announcements&q=text
 router.get('/', async (req, res) => {

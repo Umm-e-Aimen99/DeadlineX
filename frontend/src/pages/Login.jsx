@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, saveToken } from '../api.js';
+import { EMAIL_REGEX } from '../validate.js';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 
@@ -18,6 +19,8 @@ export default function Login() {
     event.preventDefault();
     setError('');
     if (!email.trim() || !password) return setError('Please enter your email and password.');
+    if (!EMAIL_REGEX.test(email.trim()) || email.length > 150) return setError('Please enter a valid email address.');
+    if (password.length > 128) return setError('Password is too long.');
 
     setLoading(true);
     try {
@@ -41,11 +44,11 @@ export default function Login() {
 
         <form onSubmit={handleSubmit} className="form-grid">
           <label className="full">Email
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required maxLength={150} />
           </label>
           <label className="full">Password
             <div className="password-field">
-              <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+              <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required maxLength={128} />
               <button type="button" className="icon-btn" onClick={() => setShowPassword(!showPassword)} aria-label="Show or hide password">
                 <Icon name={showPassword ? 'eyeOff' : 'eye'} size={18} />
               </button>

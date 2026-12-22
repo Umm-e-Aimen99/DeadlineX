@@ -5,6 +5,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
 const { getPool, query } = require('./db');
+const { blockOperators } = require('./middleware/security');
 const { startReminderScheduler } = require('./services/reminderService');
 const { startClassroomScheduler } = require('./services/classroomScheduler');
 
@@ -27,14 +28,19 @@ app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 // ---- SECURITY LAYER 2: rate limiting (stops spam and password guessing) ----
 const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 600, standardHeaders: true, legacyHeaders: false,
   message: { message: 'Too many requests. Please wait a few minutes.' } });
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false, // only FAILED attempts count
   message: { message: 'Too many attempts. Please try again in 15 minutes.' } });
 app.use('/api', apiLimiter);
 app.use(['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password'], loginLimiter);
 
 // CLIENT_URL can hold several addresses separated by commas, e.g. http://localhost:5173,https://deadlinex.vercel.app
-app.use(cors({ origin: (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((x) => x.trim()) }));
-app.use(express.json({ limit: '200kb' })); // read JSON sent by React
+// Only our own frontend address(es) may call the API (never the wildcard *)
+app.use(cors({
+  origin: (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((x) => x.trim()),
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+}));
+app.use(express.json({ limit: '100kb' })); // read JSON sent by React, small size cap
+app.use('/api', blockOperators); // {"email": {"$ne": null}} style payloads -> 400
 
 // ---- Routes (each file handles one feature) ----
 app.use('/api/auth', require('./routes/auth'));
@@ -66,18 +72,19 @@ app.get('/api/health', async (req, res) => {
     const result = await query('SELECT DB_NAME() AS DatabaseName, COUNT(*) AS Tables FROM sys.tables');
     res.json({ status: 'ok', database: result.recordset[0].DatabaseName, tables: result.recordset[0].Tables });
   } catch (err) {
-    res.status(500).json({ status: 'database error', message: err.message });
+    console.error('Health check failed:', err.message);
+    res.status(500).json({ status: 'database error' });
   }
 });
 
 app.use('/api', (req, res) => res.status(404).json({ message: 'Route not found.' }));
 
-// Any error thrown inside a route ends up here
+// ---- Safe, central error handler: the client never sees stack traces, file paths or SQL errors ----
 app.use((err, req, res, next) => {
-  console.error('Server error:', err.message);
-  // Show the real cause in the browser while developing (hidden when NODE_ENV=production)
-  const detail = process.env.NODE_ENV === 'production' ? '' : ' Cause: ' + err.message;
-  res.status(500).json({ message: 'Server error.' + detail });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid JSON in the request.' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ message: 'Request is too large.' });
+  console.error('Server error:', err.message); // the real reason is written only to the server console
+  res.status(500).json({ message: 'Something went wrong on the server. Please try again.' });
 });
 
 const PORT = process.env.PORT || 5000;

@@ -3,7 +3,7 @@
 // and shares them with the pages through the Outlet "context".
 import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { api, clearToken } from '../api.js';
+import { api, clearSession } from '../api.js';
 import Sidebar from './Sidebar.jsx';
 import Topbar from './Topbar.jsx';
 
@@ -37,8 +37,9 @@ export default function Layout() {
   }
 
   function logout() {
-    clearToken();
-    navigate('/login');
+    clearSession(); // token + cached data gone
+    setUser(null);  // user state gone
+    window.location.replace('/login'); // full reload also wipes everything kept in memory
   }
 
   return (
